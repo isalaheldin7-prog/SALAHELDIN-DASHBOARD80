@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trader Pro AI - Expanded Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg: #020617; --card: #0f172a; --accent: #22c55e; --danger: #ef4444;
+            --info: #38bdf8; --buy: #3b82f6; --sell: #f59e0b; --text: #e5e7eb; --muted: #94a3b8; --purple: #a855f7;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+        
+        /* Navigation & Sidebar */
+        .sidebar { position: fixed; left: -260px; top: 0; width: 260px; height: 100%; background: var(--card); transition: 0.3s; z-index: 1001; padding-top: 60px; border-right: 1px solid #334155; }
+        .sidebar.active { left: 0; box-shadow: 5px 0 15px rgba(0,0,0,0.5); }
+        .sidebar a { display: block; padding: 15px 20px; color: var(--text); text-decoration: none; border-bottom: 1px solid #1e293b; cursor: pointer; text-align: right; font-size: 14px; }
+        .sidebar a:hover { background: #1e293b; color: var(--accent); }
+
+        .header { background: var(--card); padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 1000; }
+        .menu-btn { font-size: 24px; cursor: pointer; color: var(--info); }
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; z-index: 1000; }
+        .overlay.active { display: block; }
+
+        .main { padding: 15px; max-width: 1200px; margin: auto; }
+        .section { width: 100%; }
+        .hidden { display: none; }
+        
+        .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #1e293b; margin-bottom: 15px; width: 100%; }
+        
+        /* Stats Grid */
+        .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; width: 100%; }
+        .stat-card { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid #1e293b; text-align: center; border-bottom: 3px solid var(--info); }
+
+        /* Charts Layout */
+        .charts-container { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+        .chart-card { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #334155; text-align: center; flex: 1; min-width: 300px; position: relative; }
+        .chart-label { margin-bottom: 15px; font-weight: bold; color: var(--info); font-size: 16px; border-bottom: 1px solid #1e293b; padding-bottom: 10px; }
+        .inner-text { position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%); font-weight: bold; font-size: 20px; }
+
+        /* Advanced Calendar Styling */
+        .cal-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .month-name { font-size: 22px; font-weight: 700; color: var(--accent); }
+        .nav-btn { background: #1e293b; color: white; border: 1px solid var(--info); padding: 8px 20px; border-radius: 8px; cursor: pointer; font-family: 'Cairo'; }
+
+        .days-header { display: grid; grid-template-columns: repeat(7, 1fr) 80px; gap: 8px; margin-bottom: 10px; text-align: center; font-weight: bold; color: var(--info); font-size: 13px; }
+        .week-row { display: grid; grid-template-columns: repeat(7, 1fr) 80px; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+        
+        .day-box { min-height: 100px; background: #020617; border: 1px solid #1e293b; border-radius: 10px; display: flex; flex-direction: column; padding: 8px; position: relative; transition: 0.3s; }
+        .day-box.other-month { opacity: 0.15; pointer-events: none; }
+        .day-num { font-size: 14px; font-weight: bold; color: var(--muted); }
+        .day-content { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .day-pnl { font-size: 16px; font-weight: 700; }
+        .day-trades-count { font-size: 10px; color: var(--muted); background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px; margin-top: 4px; }
+
+        .day-win { border-color: var(--accent); background: rgba(34, 197, 94, 0.03); }
+        .day-win .day-pnl { color: var(--accent); }
+        .day-loss { border-color: var(--danger); background: rgba(239, 68, 68, 0.03); }
+        .day-loss .day-pnl { color: var(--danger); }
+
+        .week-circle { width: 75px; height: 75px; border-radius: 50%; border: 3px solid #1e293b; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f172a; font-size: 10px; align-self: center; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+        .circle-win { border-color: var(--accent); color: var(--accent); }
+        .circle-loss { border-color: var(--danger); color: var(--danger); }
+
+        /* Forms & Tables */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .full-w { grid-column: span 2; }
+        input, select, textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #020617; color: #fff; font-family: 'Cairo'; margin-bottom: 10px; }
+        .btn-save { background: var(--accent); color: #000; font-weight: bold; border: none; cursor: pointer; padding: 15px; width: 100%; border-radius: 8px; }
+        .table-wrap { width: 100%; overflow-x: auto; background: var(--card); border-radius: 12px; }
+        table { width: 100%; border-collapse: collapse; min-width: 1000px; font-size: 12px; }
+        th, td { padding: 12px; text-align: center; border-bottom: 1px solid #1e293b; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="menu-btn" onclick="toggleSidebar()">☰</div>
+        <div style="font-weight: 700; color: var(--accent);">TRADER PRO AI</div>
+        <div id="top-bal" style="font-weight: bold;">0$</div>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+    <nav class="sidebar" id="sidebar">
+        <a onclick="nav('p-dash')">📊 الداشبورد الرئيسي</a>
+        <a onclick="nav('p-charts')">📈 شارت التحليل</a>
+        <a onclick="nav('p-add')">➕ إضافة صفقة</a>
+        <a onclick="nav('p-log')">📜 سجل العمليات</a>
+        <a onclick="nav('p-cal')">📅 التقويم المطور</a>
+        <a onclick="nav('p-ai-set')">⚙️ إعدادات AI Coach</a>
+        <a onclick="exportExcel()" style="color:#107c41">📥 تصدير Excel</a>
+        <a onclick="clearData()" style="color:var(--danger); margin-top:30px;">🗑️ مسح البيانات</a>
+    </nav>
+
+<div class="main">
+    
+    <div id="p-dash" class="section">
+        <div class="card" style="border-right: 4px solid var(--purple);">
+            <h4 style="margin:0; color:var(--purple);">🤖 AI Coach:</h4>
+            <p id="ai-msg" style="font-size:13px; margin-top:8px;">بانتظار تحليل بياناتك...</p>
+        </div>
+        <div class="dash-grid" id="stats-grid"></div>
+    </div>
+
+    <div id="p-charts" class="section hidden">
+        <div class="chart-card" style="margin-bottom: 20px;">
+            <div class="chart-label">📉 منحنى النمو</div>
+            <canvas id="equityChart"></canvas>
+        </div>
+        <div class="charts-container">
+            <div class="chart-card">
+                <canvas id="winChart"></canvas>
+                <div class="inner-text" id="win-perc">0%</div>
+                <small>Win Rate</small>
+            </div>
+            <div class="chart-card">
+                <canvas id="sideChart"></canvas>
+                <div class="inner-text" id="side-info">0/0</div>
+                <small>Buy / Sell</small>
+            </div>
+        </div>
+    </div>
+
+    <div id="p-add" class="section hidden">
+        <div class="card">
+            <h3 style="text-align:center">➕ إضافة صفقة جديدة</h3>
+            <div class="form-grid">
+                <div><label>الرمز</label><input type="text" id="in-sym"></div>
+                <div><label>النوع</label><select id="in-side"><option>Buy</option><option>Sell</option></select></div>
+                <div><label>اللوت</label><input type="number" id="in-lot" step="0.01"></div>
+                <div><label>الربح/الخسارة $</label><input type="number" id="in-pnl"></div>
+                <div><label>الحالة</label><select id="in-stat"><option value="Target">Target ✅</option><option value="Stop Loss">Stop Loss ❌</option></select></div>
+                <div class="full-w"><label>التاريخ والوقت</label><input type="datetime-local" id="in-date"></div>
+                <div class="full-w"><label>ملاحظات</label><textarea id="in-note" rows="2"></textarea></div>
+            </div>
+            <button class="btn-save" onclick="saveTrade()">حفظ الصفقة ✅</button>
+        </div>
+    </div>
+
+    <div id="p-cal" class="section hidden">
+        <div class="card">
+            <div class="cal-nav">
+                <button class="nav-btn" onclick="moveMonth(-1)">◀ السابق</button>
+                <div class="month-name" id="month-display">---</div>
+                <button class="nav-btn" onclick="moveMonth(1)">التالي ▶</button>
+            </div>
+            <div class="days-header">
+                <div>أحد</div><div>إثنين</div><div>ثلاثاء</div><div>أربعاء</div><div>خميس</div><div>جمعة</div><div>سبت</div>
+                <div style="color:var(--purple)">الأسبوع</div>
+            </div>
+            <div id="calendar-grid"></div>
+        </div>
+    </div>
+
+    <div id="p-log" class="section hidden">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>التاريخ</th><th>الرمز</th><th>PnL</th><th>الحالة</th><th>🗑️</th></tr>
+                </thead>
+                <tbody id="log-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let trades = JSON.parse(localStorage.getItem("pro_vAI_db")) || [];
+    let aiSettings = JSON.parse(localStorage.getItem("ai_settings")) || { goal: 1000, maxLoss: 100, maxTrades: 3 };
+    let viewDate = new Date();
+    let charts = {};
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    function nav(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+        updateUI();
+        if(document.getElementById('sidebar').classList.contains('active')) toggleSidebar();
+    }
+
+    function moveMonth(step) {
+        viewDate.setMonth(viewDate.getMonth() + step);
+        updateUI();
+    }
+
+    function saveTrade() {
+        let pnlValue = parseFloat(document.getElementById('in-pnl').value) || 0;
+        const status = document.getElementById('in-stat').value;
+        if (status === "Stop Loss" && pnlValue > 0) pnlValue = -Math.abs(pnlValue);
+        
+        const t = {
+            id: Date.now(),
+            sym: document.getElementById('in-sym').value.toUpperCase(),
+            side: document.getElementById('in-side').value,
+            lot: document.getElementById('in-lot').value,
+            pnl: pnlValue,
+            stat: status,
+            date: document.getElementById('in-date').value
+        };
+        if(!t.sym || !t.date) return alert("بيانات ناقصة");
+        trades.push(t);
+        localStorage.setItem("pro_vAI_db", JSON.stringify(trades));
+        nav('p-dash');
+    }
+
+    function updateUI() {
+        let total=0, wins=0, b=0, s=0, gp=0, gl=0;
+        let dayMap = {}; 
+        let todayStr = new Date().toISOString().split('T')[0];
+        let logH = "";
+
+        trades.sort((x,y)=>new Date(y.date)-new Date(x.date)).forEach(t => {
+            total += t.pnl;
+            if(t.pnl > 0) { wins++; gp += t.pnl; } else if(t.pnl < 0) { gl += Math.abs(t.pnl); }
+            if(t.side === 'Buy') b++; else s++;
+            let dKey = t.date.split('T')[0] || t.date.split(' ')[0];
+            dayMap[dKey] = (dayMap[dKey] || 0) + t.pnl;
+
+            logH += `<tr><td>${t.date}</td><td>${t.sym}</td><td style="color:${t.pnl>=0?'var(--accent)':'var(--danger)'}">${t.pnl}$</td><td>${t.stat}</td><td><button onclick="delT(${t.id})" style="color:red;border:none;background:none;cursor:pointer">❌</button></td></tr>`;
+        });
+
+        document.getElementById('top-bal').innerText = total.toFixed(2) + "$";
+        document.getElementById('log-body').innerHTML = logH;
+
+        const statsGrid = document.getElementById('stats-grid');
+        statsGrid.innerHTML = `
+            <div class="stat-card"><small>صافي الربح</small><h2>${total.toFixed(1)}$</h2></div>
+            <div class="stat-card"><small>نسبة النجاح</small><h2>${(trades.length?(wins/trades.length*100).toFixed(0):0)}%</h2></div>
+            <div class="stat-card"><small>عدد الصفقات</small><h2>${trades.length}</h2></div>
+            <div class="stat-card"><small>إجمالي الأرباح</small><h2>${gp.toFixed(0)}$</h2></div>
+        `;
+
+        renderCharts(wins, (trades.length-wins), b, s);
+        renderCalendar(dayMap);
+    }
+
+    function renderCalendar(dayMap) {
+        const grid = document.getElementById('calendar-grid');
+        const monthDisp = document.getElementById('month-display');
+        grid.innerHTML = "";
+
+        const monthNames = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+        monthDisp.innerText = monthNames[viewDate.getMonth()] + " " + viewDate.getFullYear();
+
+        let firstDay = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+        let lastDay = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0);
+        let startPrint = new Date(firstDay);
+        startPrint.setDate(startPrint.getDate() - startPrint.getDay());
+
+        for (let w = 0; w < 6; w++) {
+            let weekRow = document.createElement('div');
+            weekRow.className = 'week-row';
+            let weekPnL = 0, weekTrades = 0, hasData = false;
+
+            for (let d = 0; d < 7; d++) {
+                let dayDiv = document.createElement('div');
+                dayDiv.className = 'day-box';
+                if(startPrint.getMonth() !== viewDate.getMonth()) dayDiv.classList.add('other-month');
+
+                let dateKey = startPrint.toISOString().split('T')[0];
+                let dailyTrades = trades.filter(t => t.date.startsWith(dateKey));
+                let dayPnL = dailyTrades.reduce((sum, t) => sum + t.pnl, 0);
+
+                if(dailyTrades.length > 0) {
+                    dayDiv.classList.add(dayPnL >= 0 ? 'day-win' : 'day-loss');
+                    weekPnL += dayPnL;
+                    weekTrades += dailyTrades.length;
+                    hasData = true;
+                }
+
+                dayDiv.innerHTML = `
+                    <div class="day-num">${startPrint.getDate()}</div>
+                    <div class="day-content">
+                        <div class="day-pnl">${dailyTrades.length > 0 ? dayPnL.toFixed(1) + '$' : ''}</div>
+                        ${dailyTrades.length > 0 ? `<div class="day-trades-count">${dailyTrades.length} ص</div>` : ''}
+                    </div>`;
+                
+                weekRow.appendChild(dayDiv);
+                startPrint.setDate(startPrint.getDate() + 1);
+            }
+
+            let circle = document.createElement('div');
+            circle.className = 'week-circle';
+            if(hasData) {
+                circle.classList.add(weekPnL >= 0 ? 'circle-win' : 'circle-loss');
+                circle.innerHTML = `<b>${weekPnL.toFixed(0)}$</b><small>${weekTrades} ص</small>`;
+            } else circle.innerHTML = "-";
+            
+            weekRow.appendChild(circle);
+            grid.appendChild(weekRow);
+            if (startPrint > lastDay && w >= 3) break;
+        }
+    }
+
+    function renderCharts(w, l, b, s) {
+        if(charts.win) charts.win.destroy();
+        charts.win = new Chart(document.getElementById('winChart'), {
+            type:'doughnut', data:{ datasets:[{data:[w||1, l], backgroundColor:['#22c55e','#ef4444'], borderWidth:0}]}, options:{cutout:'80%'}
+        });
+        document.getElementById('win-perc').innerText = (w+l===0?0:Math.round(w/(w+l)*100)) + "%";
+
+        if(charts.side) charts.side.destroy();
+        charts.side = new Chart(document.getElementById('sideChart'), {
+            type:'doughnut', data:{ datasets:[{data:[b||1, s], backgroundColor:['#3b82f6','#f59e0b'], borderWidth:0}]}, options:{cutout:'80%'}
+        });
+        document.getElementById('side-info').innerText = b + "/" + s;
+
+        if(charts.equity) charts.equity.destroy();
+        let pts = [0]; let cur = 0; [...trades].sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(t=>{cur+=t.pnl; pts.push(cur)});
+        charts.equity = new Chart(document.getElementById('equityChart'), {
+            type:'line', data:{labels:pts.map((_,i)=>i), datasets:[{data:pts, borderColor:'#38bdf8', fill:true, backgroundColor:'rgba(56, 189, 248, 0.1)'}]}, options:{plugins:{legend:{display:false}}}
+        });
+    }
+
+    function delT(id) { if(confirm("حذف؟")) { trades=trades.filter(t=>t.id!==id); localStorage.setItem("pro_vAI_db", JSON.stringify(trades)); updateUI(); } }
+    function clearData() { if(confirm("مسح الكل؟")) { localStorage.clear(); location.reload(); } }
+    
+    updateUI();
+</script>
+</body>
+</html>
